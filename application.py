@@ -1,0 +1,64 @@
+from flask import Flask, request
+from flask_sqlalchemy import SQLAlchemy
+from flask import jsonify
+
+app = Flask(__name__)
+
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///data.db'
+app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+
+db = SQLAlchemy(app)
+
+class Drink(db.Model):
+    id = db.Column(db.Integer, primary_key = True)
+    name = db.Column(db.String(80), unique = True, nullable = False)
+    description = db.Column(db.String(120))
+    
+    def __repr__(self):
+        return f"{self.name} - {self.description}"
+    
+    
+@app.route('/')
+def index():
+    return 'Hello!'
+
+@app.route('/drinks', methods=['GET'])
+def get_drinks():
+    drinks = Drink.query.all()
+    output = []
+    
+    for drink in drinks:
+        drink_data = {'name': drink.name , 'description' : drink.description}
+        output.append(drink_data)
+     
+    return {'drinks':output}   
+
+@app.route('/drinks/add', methods=['POST'])
+def add_drink():
+    if request.method == 'POST':
+        drink = Drink(name=request.json['name'], description=request.json['description']) #request will help access the data that the user will send through POST request
+        db.session.add(drink)
+        db.session.commit()
+        return {'id':drink.id}
+
+@app.route('/drinks/<id>', methods=['DELETE'])
+def delete_drink(id):
+    drink = Drink.query.get(id)
+    if drink is None:
+        return 404
+    db.session.delete(drink)
+    db.session.commit()
+    return {"message":"deleted"}
+
+@app.route('/drinks/<id>', methods=['GET', 'DELETE'])
+def drink_by_id(id):
+    drink = Drink.query.get_or_404(id)
+    
+    if request.method == 'GET':
+        return jsonify({'name': drink.name, 'description': drink.description}) #When you inspect you will see that the request type is GET which means it is fetching/retreiving the data from the server
+    
+    elif request.method == 'DELETE':
+        db.session.delete(drink)
+        db.session.commit()
+        return {"message": "Deleted successfully"}, 200
